@@ -9,14 +9,14 @@ By default, LibreSpeed uses the **classic design** (located in `index-classic.ht
 ## Architecture
 
 ### File Structure (Non-Docker)
-- **`index.html`** - Entry point (lightweight switcher)
-- **`index-classic.html`** - Classic design at root
+- **`index.html`** - Entry point: serves the classic design directly and switches to the modern design asynchronously when requested
+- **`index-classic.html`** - Classic design at root (kept for existing deep links)
 - **`index-modern.html`** - Modern design at root (references assets in subdirectories)
 - **`frontend/`** - Directory containing modern design assets (CSS, JS, images, fonts) - kept for non-Docker deployments
 
 ### File Structure (Docker)
 Docker deployments preserve the same layout as non-Docker deployments:
-- **`index.html`** - Entry point (lightweight switcher)
+- **`index.html`** - Entry point: serves the classic design directly and switches to the modern design asynchronously when requested
 - **`index-classic.html`** - Classic design at root
 - **`index-modern.html`** - Modern design at root
 - **`frontend/`** - Modern design assets, copied into the web root unchanged
@@ -77,13 +77,12 @@ Both designs are at the same directory level, ensuring that relative paths to sh
 
 ## Technical Details
 
-The feature switch is implemented in `design-switch.js`, which is loaded by the root `index.html`. It checks:
+The feature switch is implemented as a small inline script in the root `index.html`, which serves the classic design itself so the first paint never waits on the switch. It checks:
 
-1. First, URL parameters (`?design=new` or `?design=old`)
-2. Then, the `config.json` configuration file
-3. Redirects to either `index-classic.html` or `index-modern.html`
+1. First, URL parameters (`?design=new` navigates to `index-modern.html`; `?design=old` / `?design=classic` stays on the already-painted classic page)
+2. Then, the `config.json` configuration file, fetched asynchronously; when `useNewDesign` is `true` the page navigates to `index-modern.html`
 
-Both design HTML files are at the root level, eliminating path issues.
+`index-classic.html` remains at the root level for existing deep links, and `design-switch.js` is kept for deployments that still reference it. Because the config check is asynchronous, deployments that enable the modern design via `config.json` briefly show the classic page before switching; use the Docker `USE_NEW_DESIGN` variable or link `?design=new` directly to avoid that flash.
 
 ### Non-Docker
 The modern design references assets from the `frontend/` subdirectory (e.g., `frontend/styling/index.css`), while both designs can access shared resources like `backend/` and `results/` using the same relative paths.
