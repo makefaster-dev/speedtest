@@ -12,6 +12,10 @@ RUN install-php-extensions iconv gd pdo pdo_mysql pdo_pgsql pgsql \
 
 COPY docker/librespeed-php.ini ${PHP_INI_DIR}/conf.d/99-librespeed.ini
 
+# Cache policy for static assets (see docker/librespeed-apache.conf)
+RUN a2enmod headers
+COPY docker/librespeed-apache.conf /etc/apache2/conf-enabled/librespeed.conf
+
 # Prepare files and folders
 RUN mkdir -p /speedtest/
 
