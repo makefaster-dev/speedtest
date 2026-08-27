@@ -32,7 +32,7 @@
 			xhr.send(null);
 		})();
 	</script>
-	<script type="text/javascript" src="speedtest.js"></script>
+	<script type="text/javascript" src="speedtest.js" defer></script>
 	<script type="text/javascript">
 		function I(i) { return document.getElementById(i); }
 
@@ -58,16 +58,16 @@
 		];
 
 		//INITIALIZE SPEEDTEST
-		var s = new Speedtest(); //create speed test object
-		s.setParameter("telemetry_level", "basic"); //enable basic telemetry (for results sharing)
+		//the speed test object is created in initServers, once the deferred
+		//speedtest.js has executed, so the script never blocks rendering
+		var s = null;
 
 		//SERVER AUTO SELECTION
 		function initServers() {
-			if (SPEEDTEST_SERVERS.length == 0) { //standalone installation
-				//just make the UI visible
-				I("loading").className = "hidden";
-				I("serverArea").style.display = "none";
-				I("testWrapper").className = "visible";
+			s = new Speedtest(); //create speed test object
+			s.setParameter("telemetry_level", "basic"); //enable basic telemetry (for results sharing)
+			if (SPEEDTEST_SERVERS.length == 0 && typeof SPEEDTEST_SERVERS !== "string") { //standalone installation
+				//the test UI is already painted from the static HTML
 				initUI();
 			} else { //multiple servers
 				var noServersAvailable = function () {
@@ -546,13 +546,18 @@
 
 <body onload="initServers()">
 	<h1>LibreSpeed</h1>
-	<div id="loading" class="visible">
+	<!-- The standalone (default) installation paints the test UI directly from
+	     static HTML, with no entrance animation, so the largest paint never
+	     waits for JavaScript. The small script below the wrapper switches to
+	     the server-selection loading state, while the document is still being
+	     parsed, only when a server list is configured. -->
+	<div id="loading" class="hidden">
 		<p id="message"><span class="loadCircle"></span>Selecting a server...</p>
 	</div>
-	<div id="testWrapper" class="hidden">
+	<div id="testWrapper">
 		<button id="startStopBtn" onclick="startStop()" aria-label="Start"></button><br />
 		<a class="privacy" href="#" onclick="I('privacyPolicy').style.display=''">Privacy</a>
-		<div id="serverArea">
+		<div id="serverArea" style="display:none">
 			Server: <select id="server" onchange="s.setSelectedServer(SPEEDTEST_SERVERS[this.value])"></select>
 		</div>
 		<div id="test">
@@ -596,6 +601,16 @@
 		<a href="index.html?design=new">Try the modern design</a><br>
 		<a href="stability.html">Stability Test</a> | <a href="https://github.com/librespeed/speedtest">Source code</a>
 	</div>
+	<script type="text/javascript">
+		//when a server list is configured, show the server-selection loading
+		//state instead; this runs while the document is still being parsed, so
+		//there is no flash of the wrong state
+		if (typeof SPEEDTEST_SERVERS === "string" || SPEEDTEST_SERVERS.length != 0) {
+			I("loading").className = "visible";
+			I("testWrapper").className = "hidden";
+			I("serverArea").style.display = "";
+		}
+	</script>
 	<div id="privacyPolicy" style="display:none">
 		<h2>Privacy Policy</h2>
 		<p>This HTML5 speed test server is configured with telemetry enabled.</p>
